@@ -140,7 +140,8 @@ Windows シェルのウィンドウクラスを**既定で対象外**にしま�
 - `excludeSystemWindows`：タスクバー等の Windows シェルウィンドウを常に抑止対象外にする（既定 true）。
 - `language`：`auto` / `ja` / `en`。
 
-生成支援として `tools/parameter-sheet/`（Excel パラメータシート）があります。
+設定生成支援（Excel パラメータシート）は、非公開の popguard-enterprise リポジトリの
+`tools/parameter-sheet/` にあります。
 
 ---
 
