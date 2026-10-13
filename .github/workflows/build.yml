@@ -26,7 +26,7 @@ jobs:
 
       - name: Publish self-contained Release (no installer)
         shell: pwsh
-        run: ./build.ps1 -SkipInstaller
+        run: ./build.ps1
 
       - name: Zip release build
         shell: pwsh
