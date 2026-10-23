@@ -3,7 +3,8 @@ namespace ToastTester;
 /// <summary>
 /// テスト用のモーダルウィンドウ。TOPMOST かつモーダル（ShowDialog でオーナーを無効化、
 /// FixedDialog でモーダルフレーム）にしてあり、PopGuard のモーダル回避ガードで
-/// 「抑止されない（guard skip）」ことを確認するためのもの。
+/// 既定では「抑止されない（guard skip）」こと、ルールに suppressModal: true を付けると
+/// 抑止されることを確認するためのもの。
 /// </summary>
 internal sealed class ModalForm : Form
 {
@@ -20,8 +21,9 @@ internal sealed class ModalForm : Form
 
         Controls.Add(new Label
         {
-            Text = "これはモーダルウィンドウです。\n"
-                 + "TOPMOST ですが、PopGuard には抑止されず前面のままになります。",
+            Text = "これはモーダルウィンドウです（TOPMOST）。\n"
+                 + "既定では PopGuard に抑止されず前面のままですが、\n"
+                 + "ルールに suppressModal: true を付けると抑止されます。",
             Dock = DockStyle.Top,
             Height = 70,
             TextAlign = ContentAlignment.MiddleCenter,

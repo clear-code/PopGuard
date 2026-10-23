@@ -106,7 +106,7 @@ internal sealed class MainForm : Form
 
     /// <summary>
     /// モーダルウィンドウを表示する。ShowDialog でオーナー（このウィンドウ）が無効化され、
-    /// かつ TOPMOST なので、PopGuard のモーダル回避ガードの確認に使える。
+    /// かつ TOPMOST なので、PopGuard のモーダル回避ガード（と suppressModal）の確認に使える。
     /// </summary>
     private void ShowModal()
     {
