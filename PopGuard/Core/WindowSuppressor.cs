@@ -23,16 +23,22 @@ internal sealed class WindowSuppressor
 
     /// <summary>
     /// Push a matched window back. If it is already tracked it only re-applies the send-back
-    /// (handling a window that re-asserted topmost); otherwise it clears topmost, applies the hide
-    /// method, and starts tracking it for restore.
+    /// (handling a window that re-asserted topmost or re-appeared); otherwise it clears topmost (when
+    /// <paramref name="isTopMost"/>), applies the hide method, and starts tracking it for restore.
     /// </summary>
-    public void Apply(IntPtr hwnd, string process, string title, HideMethod method)
+    public void Apply(IntPtr hwnd, string process, string title, HideMethod method, bool isTopMost)
     {
         lock (_lock)
         {
             if (_tracked.TryGetValue(hwnd, out Tracked? known))
             {
-                // Already tracked. It re-asserted topmost, so push it back again without extra logging.
+                // Already tracked. It re-asserted topmost (or was shown again), so push it back again
+                // without extra logging. If we take topmost away now, give it back on restore.
+                if (isTopMost)
+                {
+                    known.WasTopMost = true;
+                    Demote(hwnd);
+                }
                 SendBack(hwnd, known.Applied);
                 return;
             }
@@ -40,16 +46,21 @@ internal sealed class WindowSuppressor
             var t = new Tracked
             {
                 Hwnd = hwnd,
-                WasTopMost = true, // TOPMOST-only target, so always true; restored to TOPMOST later.
+                WasTopMost = isTopMost, // restored to TOPMOST later only if it was TOPMOST
                 Applied = method,
                 Process = process,
                 Title = title,
             };
             _tracked[hwnd] = t;
 
-            Demote(hwnd);
+            // HWND_NOTOPMOST on a non-topmost window would raise it to the top of the non-topmost
+            // group, so only demote windows that actually are topmost.
+            if (isTopMost)
+            {
+                Demote(hwnd);
+            }
             SendBack(hwnd, t.Applied);
-            Logger.Line($"guardEngine: demote: process={t.Process} title={t.Title} method={t.Applied}");
+            Logger.Line($"guardEngine: demote: process={t.Process} title={t.Title} method={t.Applied} topMost={isTopMost}");
         }
     }
 

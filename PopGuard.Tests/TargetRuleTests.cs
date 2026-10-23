@@ -97,4 +97,39 @@ public class TargetRuleTests
         Assert.True(on.TopMostOnly);
         Assert.False(off.TopMostOnly);
     }
+
+    [Fact]
+    public void TopMostOnly_DefaultsToTrue()
+    {
+        var rule = TargetRule.TryCreate(new RuleEntry { Process = "app" }, out _)!;
+        Assert.True(rule.TopMostOnly);
+        Assert.False(rule.TargetsNonTopMost);
+    }
+
+    [Theory]
+    // topMostOnly, exclude, isTopMost, expected
+    [InlineData(true, false, true, true)]    // topmost-only rule, topmost window
+    [InlineData(true, false, false, false)]  // topmost-only rule skips non-topmost windows
+    [InlineData(false, false, true, true)]   // topMostOnly=false also covers topmost windows
+    [InlineData(false, false, false, true)]  // ...and non-topmost ones
+    [InlineData(true, true, false, true)]    // exclude rules ignore topMostOnly
+    [InlineData(true, true, true, true)]
+    public void AppliesTo_HonorsTopMostOnly(bool topMostOnly, bool exclude, bool isTopMost, bool expected)
+    {
+        var rule = TargetRule.TryCreate(
+            new RuleEntry { Process = "app", TopMostOnly = topMostOnly, Exclude = exclude }, out _)!;
+        Assert.Equal(expected, rule.AppliesTo(isTopMost));
+    }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)] // an exclude rule never suppresses, so it does not "target" anything
+    [InlineData(true, true, false)]
+    public void TargetsNonTopMost_OnlyForSuppressRulesWithTopMostOnlyOff(bool topMostOnly, bool exclude, bool expected)
+    {
+        var rule = TargetRule.TryCreate(
+            new RuleEntry { Process = "app", TopMostOnly = topMostOnly, Exclude = exclude }, out _)!;
+        Assert.Equal(expected, rule.TargetsNonTopMost);
+    }
 }

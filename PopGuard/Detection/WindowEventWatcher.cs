@@ -56,7 +56,8 @@ internal sealed class WindowEventWatcher
 
         try
         {
-            _guardEngine.Consider(hwnd);
+            // Create/show means the window is appearing now.
+            _guardEngine.Consider(hwnd, appeared: true);
         }
         catch
         {

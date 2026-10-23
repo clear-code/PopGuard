@@ -14,8 +14,9 @@ internal sealed class RuleEntry
     // exceptions (e.g. exclude a specific title, then suppress everything else with process "*").
     public bool Exclude { get; set; }
 
-    // Whether to target only topmost (TOPMOST) windows.
-    // [Currently not implemented] accepted as config, but internally always TOPMOST-only.
-    // Kept to leave room for implementing false (also target non-TOPMOST) later.
+    // Whether to target only topmost (TOPMOST) windows. When false the rule also targets non-TOPMOST
+    // windows, but only at the moment they appear (are shown) while suppression is active, so windows
+    // that were already open — or that the user brings back to the front — are left alone.
+    // Ignored for exclude rules: an exclude rule always applies, TOPMOST or not.
     public bool TopMostOnly { get; set; } = true;
 }

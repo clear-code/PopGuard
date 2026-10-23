@@ -112,6 +112,16 @@ public class GuardEngineTests
         => Assert.True(GuardEngine.IsSystemShellWindow(className));
 
     [Theory]
+    // topMost, appeared, hasNonTopMostRules, expected
+    [InlineData(true, false, false, true)]   // topmost windows are checked every tick (re-assert handling)
+    [InlineData(true, true, false, true)]
+    [InlineData(false, true, false, false)]  // no topMostOnly=false rule: non-topmost windows are ignored
+    [InlineData(false, true, true, true)]    // non-topmost window that just appeared
+    [InlineData(false, false, true, false)]  // already-open / user-raised non-topmost window is left alone
+    public void IsCandidate_GatesNonTopMostWindowsOnAppearance(bool topMost, bool appeared, bool hasNonTopMostRules, bool expected)
+        => Assert.Equal(expected, GuardEngine.IsCandidate(topMost, appeared, hasNonTopMostRules));
+
+    [Theory]
     [InlineData("ToastTester Toast")]
     [InlineData("#32770")]
     [InlineData("")]

@@ -19,8 +19,8 @@ internal sealed class TargetRule
     public bool Exclude { get; }
 
     /// <summary>
-    /// Whether to target only TOPMOST windows. [Currently unused by PopGuard.]
-    /// Parsed so the config is preserved, but not used in matching (always TOPMOST-only).
+    /// Whether to target only TOPMOST windows. When false the rule also applies to non-TOPMOST windows
+    /// (the engine only offers those when they have just appeared). Ignored for exclusion rules.
     /// </summary>
     public bool TopMostOnly { get; }
 
@@ -33,6 +33,16 @@ internal sealed class TargetRule
         Exclude = exclude;
         TopMostOnly = topMostOnly;
     }
+
+    /// <summary>
+    /// Whether this rule applies to a window in the given TOPMOST state. Exclusion rules always apply
+    /// ("never suppress" must hold whether or not the window is TOPMOST); other rules skip non-TOPMOST
+    /// windows when <see cref="TopMostOnly"/> is set, so such a window falls through to later rules.
+    /// </summary>
+    public bool AppliesTo(bool isTopMost) => Exclude || !TopMostOnly || isTopMost;
+
+    /// <summary>Whether this is a suppress rule that can also target non-TOPMOST windows.</summary>
+    public bool TargetsNonTopMost => !Exclude && !TopMostOnly;
 
     /// <summary>Cheap process-name-only pre-check (to sieve out candidates before the title lookup).</summary>
     public bool MatchesProcess(string process) => _process is null || _process.IsMatch(process ?? string.Empty);

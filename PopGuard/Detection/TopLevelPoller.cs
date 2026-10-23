@@ -69,13 +69,14 @@ internal sealed class TopLevelPoller
             foreach (IntPtr h in current)
             {
                 present.Add(h.ToInt64());
+                bool appeared = _known.Add(h.ToInt64());
 
                 // Evaluate every top-level window each tick and keep pushing rule-matched ones back
                 // (so they stay down even if they re-assert topmost).
-                _guardEngine.Consider(h);
+                _guardEngine.Consider(h, appeared);
 
                 // Report only newly appeared windows that are a meaningful size.
-                if (_known.Add(h.ToInt64()) && Win32Windows.IsReasonableSize(h))
+                if (appeared && Win32Windows.IsReasonableSize(h))
                 {
                     _reporter.Report("toplevel", h, Win32Windows.ProcessName(h), Win32Windows.Title(h));
                 }

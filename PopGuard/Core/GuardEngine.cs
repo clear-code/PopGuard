@@ -21,6 +21,7 @@ internal sealed class GuardEngine
 {
     private readonly IReadOnlyList<TargetRule> _rules;
     private readonly bool _excludeSystemWindows;
+    private readonly bool _hasNonTopMostRules; // any suppress rule with topMostOnly=false
     private readonly int _ownPid = Process.GetCurrentProcess().Id;
 
     private readonly SuppressionState _state = new();
@@ -47,6 +48,7 @@ internal sealed class GuardEngine
     {
         _rules = rules;
         _excludeSystemWindows = excludeSystemWindows;
+        _hasNonTopMostRules = rules.Any(r => r.TargetsNonTopMost);
 
         // When suppression is released (manual stop, expiry, or the last auto-source turning off),
         // restore the windows that were pushed back.
@@ -89,8 +91,10 @@ internal sealed class GuardEngine
     /// <summary>
     /// Evaluate a single window and, if a rule matches, push it to the back.
     /// If an already-handled window re-asserted topmost, push it back again (re-assert handling).
+    /// <paramref name="appeared"/> is true when the window has just been shown (a show event, or newly
+    /// seen by the poller); non-TOPMOST windows are only handled then, see <see cref="IsCandidate"/>.
     /// </summary>
-    public void Consider(IntPtr hwnd)
+    public void Consider(IntPtr hwnd, bool appeared)
     {
         // Only act while suppression is active (enabled for a limited time from the tray).
         if (!_state.IsActive)
@@ -106,9 +110,8 @@ internal sealed class GuardEngine
             return;
         }
 
-        // Currently only TOPMOST windows are targeted.
-        // The rule's topMostOnly is kept as config but not implemented (always treated as TOPMOST-only).
-        if (!IsTopMost(hwnd))
+        bool topMost = IsTopMost(hwnd);
+        if (!IsCandidate(topMost, appeared, _hasNonTopMostRules))
         {
             return;
         }
@@ -121,7 +124,7 @@ internal sealed class GuardEngine
 
         // First narrow candidates by the cheap process name (title lookup is costly, so defer it).
         string process = Win32Windows.ProcessName((int)pid);
-        if (!AnyRuleMatchesProcess(process))
+        if (!AnyRuleMatchesProcess(process, topMost))
         {
             return;
         }
@@ -137,7 +140,7 @@ internal sealed class GuardEngine
             return;
         }
 
-        TargetRule? rule = FindRule(process, className, title);
+        TargetRule? rule = FindRule(process, className, title, topMost);
         if (rule is null)
         {
             return;
@@ -159,14 +162,25 @@ internal sealed class GuardEngine
             return;
         }
 
-        _suppressor.Apply(hwnd, process, title, rule.Hide);
+        _suppressor.Apply(hwnd, process, title, rule.Hide, topMost);
     }
 
-    private bool AnyRuleMatchesProcess(string process)
+    /// <summary>
+    /// Cheap gate before any per-window lookup. A TOPMOST window is always a candidate (it is checked
+    /// every tick so a window that re-asserts topmost is pushed back again). A non-TOPMOST window is a
+    /// candidate only when some rule has topMostOnly=false, and only at the moment it appears: windows
+    /// that were already open before suppression started, and windows the user brought back to the
+    /// front after they were pushed back, are left alone (re-applying every tick would make them
+    /// impossible to use).
+    /// </summary>
+    internal static bool IsCandidate(bool topMost, bool appeared, bool hasNonTopMostRules)
+        => topMost || (appeared && hasNonTopMostRules);
+
+    private bool AnyRuleMatchesProcess(string process, bool topMost)
     {
         foreach (TargetRule r in _rules)
         {
-            if (r.MatchesProcess(process))
+            if (r.AppliesTo(topMost) && r.MatchesProcess(process))
             {
                 return true;
             }
@@ -174,11 +188,11 @@ internal sealed class GuardEngine
         return false;
     }
 
-    private TargetRule? FindRule(string process, string className, string title)
+    private TargetRule? FindRule(string process, string className, string title, bool topMost)
     {
         foreach (TargetRule r in _rules)
         {
-            if (r.Matches(process, className, title))
+            if (r.AppliesTo(topMost) && r.Matches(process, className, title))
             {
                 return r;
             }
