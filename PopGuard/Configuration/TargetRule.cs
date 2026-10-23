@@ -24,7 +24,10 @@ internal sealed class TargetRule
     /// </summary>
     public bool TopMostOnly { get; }
 
-    private TargetRule(Regex? process, Regex? title, Regex? className, HideMethod hide, bool exclude, bool topMostOnly)
+    /// <summary>When true, matching windows are suppressed even if they look like a modal/dialog.</summary>
+    public bool SuppressModal { get; }
+
+    private TargetRule(Regex? process, Regex? title, Regex? className, HideMethod hide, bool exclude, bool topMostOnly, bool suppressModal)
     {
         _process = process;
         _title = title;
@@ -32,6 +35,7 @@ internal sealed class TargetRule
         Hide = hide;
         Exclude = exclude;
         TopMostOnly = topMostOnly;
+        SuppressModal = suppressModal;
     }
 
     /// <summary>
@@ -76,7 +80,7 @@ internal sealed class TargetRule
         Regex? className = Wildcard.Compile(e.Class);
         HideMethod hide = ParseHide(e.Hide);
 
-        return new TargetRule(process, title, className, hide, e.Exclude, e.TopMostOnly);
+        return new TargetRule(process, title, className, hide, e.Exclude, e.TopMostOnly, e.SuppressModal);
     }
 
     private static HideMethod ParseHide(string? s)

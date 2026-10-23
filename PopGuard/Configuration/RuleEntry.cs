@@ -19,4 +19,9 @@ internal sealed class RuleEntry
     // that were already open — or that the user brings back to the front — are left alone.
     // Ignored for exclude rules: an exclude rule always applies, TOPMOST or not.
     public bool TopMostOnly { get; set; } = true;
+
+    // When true, windows matching this rule are suppressed even if they look like a modal/dialog
+    // (normally skipped so the app does not appear stuck). Use only for apps whose "dialogs" are
+    // really notifications; a real modal pushed back leaves its owner disabled until it is restored.
+    public bool SuppressModal { get; set; }
 }

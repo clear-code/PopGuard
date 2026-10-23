@@ -99,6 +99,15 @@ public class TargetRuleTests
     }
 
     [Fact]
+    public void TryCreate_KeepsSuppressModalFlag()
+    {
+        var on = TargetRule.TryCreate(new RuleEntry { Process = "app", SuppressModal = true }, out _)!;
+        var off = TargetRule.TryCreate(new RuleEntry { Process = "app" }, out _)!;
+        Assert.True(on.SuppressModal);
+        Assert.False(off.SuppressModal); // default keeps modal avoidance
+    }
+
+    [Fact]
     public void TopMostOnly_DefaultsToTrue()
     {
         var rule = TargetRule.TryCreate(new RuleEntry { Process = "app" }, out _)!;

@@ -156,7 +156,8 @@ internal sealed class GuardEngine
 
         // Modal/dialog avoidance: pushing a modal dialog back can make the app look stuck, so skip it.
         // Err on the safe side for enterprise use: detect by behavior (owner disabled), style, and class.
-        if (IsLikelyModal(hwnd, out string modalReason))
+        // A rule with suppressModal opts out of this check (its "dialogs" are suppressed like any popup).
+        if (!rule.SuppressModal && IsLikelyModal(hwnd, out string modalReason))
         {
             _modalSkips.LogOnce(hwnd, $"guardEngine: skip: process={process} title={title} (likely dialog: {modalReason})");
             return;
