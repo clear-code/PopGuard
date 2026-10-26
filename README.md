@@ -182,6 +182,15 @@ Windows シェルのウィンドウクラスを**既定で対象外**にしま�
 - Debug ビルドでは `Debug.WriteLine` にも出力（`[Conditional("DEBUG")]`）。
 - 主なログ：`rules:` / `win-event:` / `focus-session:` / `mic-watch:` / `guardEngine: suppression …` /
   `guardEngine: demote|restore|skip:` / `window toplevel:`。
+- `window toplevel:`（新しく見えたウィンドウ）と `guardEngine: demote:`（押し戻し）には、検知時に最前面だったか
+  （`topMost=True/False`）とモーダル／ダイアログと判定されたか（`modal=True (理由)` / `modal=False`、理由は
+  「モーダル回避」の判定条件）を出力します。モーダル回避の `guardEngine: skip:` にも `topMost=` を出力します。
+  イベント経路で先に押し戻されたウィンドウでも、`topMost` は押し戻す前の状態です。
+
+  ```text
+  window toplevel: process=ToastTester title=ToastTester Modal topMost=True modal=True (owner disabled)
+  guardEngine: demote: process=SomeNotifier title=新着通知 method=Bottom topMost=True modal=False
+  ```
 
 ---
 

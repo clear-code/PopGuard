@@ -12,15 +12,19 @@ internal sealed class WindowReporter
     private readonly object _lock = new();
     private readonly Dictionary<long, DateTime> _recent = new(); // keyed by HWND
 
-    /// <summary>Report a window picked up via Win32 (EnumWindows).</summary>
-    public void Report(string kind, IntPtr hwnd, string process, string title)
+    /// <summary>
+    /// Report a window picked up via Win32 (EnumWindows), with whether it was TOPMOST
+    /// (<paramref name="topMost"/>, captured by the caller) and whether it looks like a modal/dialog.
+    /// </summary>
+    public void Report(string kind, IntPtr hwnd, string process, string title, bool topMost)
     {
         if (hwnd == IntPtr.Zero || IsDuplicate(hwnd.ToInt64()))
         {
             return;
         }
 
-        Logger.Line($"window {kind}: process={process} title={title}");
+        bool modal = Win32Windows.IsLikelyModal(hwnd, Win32Windows.ClassName(hwnd), out string modalReason);
+        Logger.Line($"window {kind}: process={process} title={title} topMost={topMost} {Win32Windows.ModalLabel(modal, modalReason)}");
     }
 
     private bool IsDuplicate(long key)

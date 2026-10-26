@@ -71,6 +71,9 @@ internal sealed class TopLevelPoller
                 present.Add(h.ToInt64());
                 bool appeared = _known.Add(h.ToInt64());
 
+                // Capture TOPMOST for the detection log before Consider may demote the window.
+                bool topMost = appeared && Win32Windows.IsTopMost(h);
+
                 // Evaluate every top-level window each tick and keep pushing rule-matched ones back
                 // (so they stay down even if they re-assert topmost).
                 _guardEngine.Consider(h, appeared);
@@ -78,7 +81,9 @@ internal sealed class TopLevelPoller
                 // Report only newly appeared windows that are a meaningful size.
                 if (appeared && Win32Windows.IsReasonableSize(h))
                 {
-                    _reporter.Report("toplevel", h, Win32Windows.ProcessName(h), Win32Windows.Title(h));
+                    // The event hook may have demoted it before this tick saw it: use the recorded state.
+                    topMost = _guardEngine.WasTopMost(h) ?? topMost;
+                    _reporter.Report("toplevel", h, Win32Windows.ProcessName(h), Win32Windows.Title(h), topMost);
                 }
             }
 

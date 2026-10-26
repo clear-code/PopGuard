@@ -89,4 +89,46 @@ internal static class Win32Windows
         int n = NativeMethods.GetClassName(hwnd, sb, sb.Capacity);
         return n > 0 ? sb.ToString() : string.Empty;
     }
+
+    /// <summary>Whether the window currently has the TOPMOST extended style.</summary>
+    public static bool IsTopMost(IntPtr hwnd)
+        => (NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE) & NativeMethods.WS_EX_TOPMOST) != 0;
+
+    /// <summary>
+    /// Decide whether a window is likely a modal/dialog, using several signals (behavior, style, class).
+    /// For enterprise safety ("never push a real dialog back"), any single match marks it as modal.
+    /// <paramref name="reason"/> returns the matched signal (for diagnostics).
+    ///
+    /// - Owner disabled: during modality the owner's other windows are disabled (strongest behavioral signal)
+    /// - WS_EX_DLGMODALFRAME: a dialog with a modal frame
+    /// - Class "#32770": the standard Win32 dialog box (from MessageBox / DialogBox)
+    /// </summary>
+    public static bool IsLikelyModal(IntPtr hwnd, string className, out string reason)
+    {
+        IntPtr owner = NativeMethods.GetWindow(hwnd, NativeMethods.GW_OWNER);
+        if (owner != IntPtr.Zero && !NativeMethods.IsWindowEnabled(owner))
+        {
+            reason = "owner disabled";
+            return true;
+        }
+
+        if ((NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE) & NativeMethods.WS_EX_DLGMODALFRAME) != 0)
+        {
+            reason = "modal frame (WS_EX_DLGMODALFRAME)";
+            return true;
+        }
+
+        if (className == "#32770")
+        {
+            reason = "standard dialog class (#32770)";
+            return true;
+        }
+
+        reason = string.Empty;
+        return false;
+    }
+
+    /// <summary>Log fragment for the modal state, e.g. "modal=True (owner disabled)" or "modal=False".</summary>
+    public static string ModalLabel(bool isModal, string reason)
+        => isModal ? $"modal=True ({reason})" : "modal=False";
 }

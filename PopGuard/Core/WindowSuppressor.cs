@@ -25,8 +25,9 @@ internal sealed class WindowSuppressor
     /// Push a matched window back. If it is already tracked it only re-applies the send-back
     /// (handling a window that re-asserted topmost or re-appeared); otherwise it clears topmost (when
     /// <paramref name="isTopMost"/>), applies the hide method, and starts tracking it for restore.
+    /// <paramref name="modalLabel"/> is only logged (see <see cref="Win32Windows.ModalLabel"/>).
     /// </summary>
-    public void Apply(IntPtr hwnd, string process, string title, HideMethod method, bool isTopMost)
+    public void Apply(IntPtr hwnd, string process, string title, HideMethod method, bool isTopMost, string modalLabel)
     {
         lock (_lock)
         {
@@ -60,7 +61,16 @@ internal sealed class WindowSuppressor
                 Demote(hwnd);
             }
             SendBack(hwnd, t.Applied);
-            Logger.Line($"guardEngine: demote: process={t.Process} title={t.Title} method={t.Applied} topMost={isTopMost}");
+            Logger.Line($"guardEngine: demote: process={t.Process} title={t.Title} method={t.Applied} topMost={isTopMost} {modalLabel}");
+        }
+    }
+
+    /// <summary>Whether a tracked window was TOPMOST before it was demoted; null if it is not tracked.</summary>
+    public bool? WasTopMost(IntPtr hwnd)
+    {
+        lock (_lock)
+        {
+            return _tracked.TryGetValue(hwnd, out Tracked? t) ? t.WasTopMost : null;
         }
     }
 

@@ -110,7 +110,7 @@ internal sealed class GuardEngine
             return;
         }
 
-        bool topMost = IsTopMost(hwnd);
+        bool topMost = Win32Windows.IsTopMost(hwnd);
         if (!IsCandidate(topMost, appeared, _hasNonTopMostRules))
         {
             return;
@@ -157,14 +157,21 @@ internal sealed class GuardEngine
         // Modal/dialog avoidance: pushing a modal dialog back can make the app look stuck, so skip it.
         // Err on the safe side for enterprise use: detect by behavior (owner disabled), style, and class.
         // A rule with suppressModal opts out of this check (its "dialogs" are suppressed like any popup).
-        if (!rule.SuppressModal && IsLikelyModal(hwnd, out string modalReason))
+        bool modal = Win32Windows.IsLikelyModal(hwnd, className, out string modalReason);
+        if (modal && !rule.SuppressModal)
         {
-            _modalSkips.LogOnce(hwnd, $"guardEngine: skip: process={process} title={title} (likely dialog: {modalReason})");
+            _modalSkips.LogOnce(hwnd, $"guardEngine: skip: process={process} title={title} topMost={topMost} (likely dialog: {modalReason})");
             return;
         }
 
-        _suppressor.Apply(hwnd, process, title, rule.Hide, topMost);
+        _suppressor.Apply(hwnd, process, title, rule.Hide, topMost, Win32Windows.ModalLabel(modal, modalReason));
     }
+
+    /// <summary>
+    /// Whether a window PopGuard has pushed back was TOPMOST before it was demoted; null if it is not
+    /// tracked. Lets the detection log report the original state after the window was already demoted.
+    /// </summary>
+    public bool? WasTopMost(IntPtr hwnd) => _suppressor.WasTopMost(hwnd);
 
     /// <summary>
     /// Cheap gate before any per-window lookup. A TOPMOST window is always a candidate (it is checked
@@ -201,44 +208,7 @@ internal sealed class GuardEngine
         return null;
     }
 
-    private static bool IsTopMost(IntPtr hwnd)
-        => (GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
-
     /// <summary>Whether the window class is a Windows shell window that must never be touched (taskbar, desktop, …).</summary>
     internal static bool IsSystemShellWindow(string className)
         => SystemWindowClasses.Contains(className ?? string.Empty);
-
-    /// <summary>
-    /// Decide whether a window is likely a modal/dialog, using several signals (behavior, style, class).
-    /// For enterprise safety ("never push a real dialog back"), any single match marks it as excluded.
-    /// <paramref name="reason"/> returns the matched signal (for diagnostics).
-    ///
-    /// - Owner disabled: during modality the owner's other windows are disabled (strongest behavioral signal)
-    /// - WS_EX_DLGMODALFRAME: a dialog with a modal frame
-    /// - Class "#32770": the standard Win32 dialog box (from MessageBox / DialogBox)
-    /// </summary>
-    private static bool IsLikelyModal(IntPtr hwnd, out string reason)
-    {
-        IntPtr owner = GetWindow(hwnd, GW_OWNER);
-        if (owner != IntPtr.Zero && !IsWindowEnabled(owner))
-        {
-            reason = "owner disabled";
-            return true;
-        }
-
-        if ((GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_DLGMODALFRAME) != 0)
-        {
-            reason = "modal frame (WS_EX_DLGMODALFRAME)";
-            return true;
-        }
-
-        if (Win32Windows.ClassName(hwnd) == "#32770")
-        {
-            reason = "standard dialog class (#32770)";
-            return true;
-        }
-
-        reason = string.Empty;
-        return false;
-    }
 }
